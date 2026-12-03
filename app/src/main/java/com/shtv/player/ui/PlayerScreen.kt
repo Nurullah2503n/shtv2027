@@ -73,11 +73,17 @@ fun PlayerScreen(
 
     val focusRequester = remember { FocusRequester() }
 
-    val exoPlayer = remember {
-        M3uStreamEngine.createExoPlayer(context = context)
+    val exoPlayer = remember(item.id, item.streamUrl, attempt) {
+        M3uStreamEngine.createExoPlayer(
+            context = context,
+            streamUrl = item.streamUrl,
+            customUserAgent = item.userAgent,
+            customReferrer = item.referrer,
+            attempt = attempt
+        )
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(exoPlayer) {
         onDispose {
             exoPlayer.release()
         }
@@ -88,7 +94,7 @@ fun PlayerScreen(
         loadSession++
     }
 
-    LaunchedEffect(loadSession, attempt) {
+    LaunchedEffect(loadSession, attempt, exoPlayer) {
         if (loadSession == 0) return@LaunchedEffect
         isBuffering = true
         errorDetail = null
