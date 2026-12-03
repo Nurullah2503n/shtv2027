@@ -3,48 +3,42 @@ package com.shtv.player
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shtv.player.ui.HomeScreen
 import com.shtv.player.ui.PlayerScreen
 import com.shtv.player.ui.TvViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: TvViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            val darkColors = darkColorScheme(
-                primary = Color(0xFFD32F2F),
-                secondary = Color(0xFFFFD54F),
-                background = Color(0xFF0B0E14),
-                surface = Color(0xFF141B29)
-            )
-
-            MaterialTheme(colorScheme = darkColors) {
+            MaterialTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val vm: TvViewModel = viewModel()
-                    val playing = vm.currentPlayingItem
-
-                    if (playing != null) {
+                    val playingItem = viewModel.currentPlayingItem
+                    if (playingItem != null) {
                         PlayerScreen(
-                            item = playing,
-                            channelList = vm.currentPlayableList(),
-                            onSelectChannel = { vm.playItem(it) },
-                            onNextChannel = { vm.playNextChannel() },
-                            onPreviousChannel = { vm.playPreviousChannel() },
-                            onSelectByNumber = { vm.playByNumber(it) },
-                            onClose = { vm.closePlayer() }
+                            item = playingItem,
+                            channelList = viewModel.currentPlayableList(),
+                            onSelectChannel = { selected -> viewModel.playItem(selected) },
+                            onNextChannel = { viewModel.playNextChannel() },
+                            onPreviousChannel = { viewModel.playPreviousChannel() },
+                            onSelectByNumber = { number -> viewModel.playByNumber(number) },
+                            onClose = { viewModel.closePlayer() }
                         )
                     } else {
-                        HomeScreen(viewModel = vm)
+                        HomeScreen(viewModel = viewModel)
                     }
                 }
             }
