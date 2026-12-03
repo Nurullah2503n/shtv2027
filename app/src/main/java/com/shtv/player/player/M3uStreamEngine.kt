@@ -1,6 +1,7 @@
 package com.shtv.player.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.MimeTypes
@@ -19,24 +20,42 @@ import java.net.URL
 
 object M3uStreamEngine {
 
-    private const val DEFAULT_UA = "VLC/3.0.20 LibVLC/3.0.20"
+    private const val VLC_UA = "VLC/3.0.20 LibVLC/3.0.20"
+    private const val LAVF_UA = "Lavf/58.76.100"
 
     @OptIn(UnstableApi::class)
     fun createExoPlayer(
         context: Context,
+        streamUrl: String? = null,
         customUserAgent: String? = null,
-        customReferrer: String? = null
+        customReferrer: String? = null,
+        attempt: Int = 0
     ): ExoPlayer {
         val headers = mutableMapOf(
             "Accept" to "*/*",
+            "Accept-Language" to "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
             "Connection" to "keep-alive"
         )
-        if (!customReferrer.isNullOrBlank()) {
-            headers["Referer"] = customReferrer
+
+        val effectiveRef = when {
+            !customReferrer.isNullOrBlank() -> customReferrer.trim()
+            !streamUrl.isNullOrBlank() -> deriveOrigin(streamUrl)
+            else -> null
+        }
+
+        if (!effectiveRef.isNullOrBlank()) {
+            headers["Referer"] = effectiveRef
+            headers["Origin"] = effectiveRef.removeSuffix("/")
+        }
+
+        val effectiveUa = when {
+            !customUserAgent.isNullOrBlank() -> customUserAgent.trim()
+            attempt % 2 == 1 -> LAVF_UA
+            else -> VLC_UA
         }
 
         val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(customUserAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_UA)
+            .setUserAgent(effectiveUa)
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(25_000)
@@ -64,6 +83,22 @@ object M3uStreamEngine {
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory))
             .setLoadControl(loadControl)
             .build()
+    }
+
+    private fun deriveOrigin(rawUrl: String): String? {
+        return try {
+            val uri = Uri.parse(rawUrl.trim())
+            val scheme = uri.scheme
+            val host = uri.host
+            if (!scheme.isNullOrBlank() && !host.isNullOrBlank()) {
+                val portPart = if (uri.port != -1) ":${uri.port}" else ""
+                "$scheme://$host$portPart/"
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun resolvePlayableUrl(
@@ -94,9 +129,10 @@ object M3uStreamEngine {
                     instanceFollowRedirects = true
                     connectTimeout = 8_000
                     readTimeout = 10_000
-                    setRequestProperty("User-Agent", customUserAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_UA)
-                    if (!customReferrer.isNullOrBlank()) {
-                        setRequestProperty("Referer", customReferrer)
+                    setRequestProperty("User-Agent", customUserAgent?.takeIf { it.isNotBlank() } ?: VLC_UA)
+                    val ref = customReferrer?.takeIf { it.isNotBlank() } ?: deriveOrigin(currentUrl)
+                    if (!ref.isNullOrBlank()) {
+                        setRequestProperty("Referer", ref)
                     }
                 }
                 if (conn.responseCode !in 200..299) return@withContext currentUrl
