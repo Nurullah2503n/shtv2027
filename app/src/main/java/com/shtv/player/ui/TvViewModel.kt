@@ -6,11 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.shtv.player.data.AppConfig
+import com.shtv.player.data.CustomPlaylistSource
+import com.shtv.player.data.PlaylistPreferencesState
 import com.shtv.player.data.PlaylistRepository
 import com.shtv.player.model.MainSection
 import com.shtv.player.model.MediaItem
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class TvViewModel(application: Application) : AndroidViewModel(application) {
@@ -18,6 +18,18 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = PlaylistRepository(application.applicationContext)
 
     var allItems by mutableStateOf<List<MediaItem>>(emptyList())
+        private set
+
+    var isLoading by mutableStateOf(false)
+        private set
+
+    var statusBanner by mutableStateOf<String?>(null)
+        private set
+
+    var errorBanner by mutableStateOf<String?>(null)
+        private set
+
+    var prefsState by mutableStateOf(PlaylistPreferencesState())
         private set
 
     var selectedSection by mutableStateOf(MainSection.LIVE_TV)
@@ -29,75 +41,59 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     var searchQuery by mutableStateOf("")
         private set
 
-    var isLoading by mutableStateOf(true)
-        private set
-
-    var errorMessage by mutableStateOf<String?>(null)
-        private set
-
-    var activePlaylistUrl by mutableStateOf(AppConfig.DEFAULT_PLAYLIST_URL)
-        private set
-
-    var favoriteTitles by mutableStateOf<Set<String>>(emptySet())
-        private set
-
-    var historyTitles by mutableStateOf<List<String>>(emptyList())
-        private set
-
     var currentPlayingItem by mutableStateOf<MediaItem?>(null)
         private set
 
-    var lastWatchedUrl by mutableStateOf<String?>(null)
-        private set
+    private var lastLoadedUrl: String? = null
 
     init {
         viewModelScope.launch {
-            repository.favoritesFlow.collect { favoriteTitles = it }
-        }
-        viewModelScope.launch {
-            repository.historyFlow.collect { historyTitles = it }
-        }
-        viewModelScope.launch {
-            repository.lastWatchedUrlFlow.collect { lastWatchedUrl = it }
-        }
-        viewModelScope.launch {
-            val savedUrl = repository.playlistUrlFlow.first()
-            activePlaylistUrl = savedUrl
-            val cached = repository.getCachedPlaylist()
-            if (cached.isNotEmpty()) {
-                allItems = cached
-                isLoading = false
+            repository.preferencesFlow.collect { state ->
+                prefsState = state
+                val activeUrl = resolveActiveUrl(state)
+                if (activeUrl.isNullOrBlank()) {
+                    lastLoadedUrl = null
+                    allItems = emptyList()
+                    isLoading = false
+                    errorBanner = if (state.defaultPlaylistCleared && state.customPlaylists.isEmpty()) {
+                        "Otomatik liste temizlendi ve ekli özel liste bulunmuyor. Yeni bir M3U/M3U8 listesi ekleyebilir veya otomatik listeyi geri yükleyebilirsin."
+                    } else {
+                        null
+                    }
+                } else if (activeUrl != lastLoadedUrl) {
+                    loadFromUrl(activeUrl)
+                }
             }
-            refreshPlaylist(savedUrl)
         }
     }
 
-    fun refreshPlaylist(url: String = activePlaylistUrl) {
-        val targetUrl = url.trim().ifEmpty { AppConfig.DEFAULT_PLAYLIST_URL }
-        activePlaylistUrl = targetUrl
-        viewModelScope.launch {
-            repository.savePlaylistUrl(targetUrl)
-            if (allItems.isEmpty()) isLoading = true
-            errorMessage = null
-
-            repository.fetchPlaylist(targetUrl)
-                .onSuccess { items ->
-                    if (items.isNotEmpty()) {
-                        allItems = items
-                        if (selectedGroup != "Tümü" && availableGroups().none { it == selectedGroup }) {
-                            selectedGroup = "Tümü"
-                        }
-                    } else if (allItems.isEmpty()) {
-                        errorMessage = "Listede oynatılabilir kanal bulunamadı."
-                    }
-                }
-                .onFailure { err ->
-                    if (allItems.isEmpty()) {
-                        errorMessage = err.message ?: "Liste yüklenemedi"
-                    }
-                }
-            isLoading = false
+    private fun resolveActiveUrl(state: PlaylistPreferencesState): String? {
+        if (state.activeSourceId == PlaylistPreferencesState.DEFAULT_SOURCE_ID && !state.defaultPlaylistCleared) {
+            return PlaylistRepository.DEFAULT_PLAYLIST_URL
         }
+        val matchedCustom = state.customPlaylists.firstOrNull { it.id == state.activeSourceId }
+        if (matchedCustom != null) {
+            return matchedCustom.url
+        }
+        if (!state.defaultPlaylistCleared) {
+            return PlaylistRepository.DEFAULT_PLAYLIST_URL
+        }
+        return state.customPlaylists.firstOrNull()?.url
+    }
+
+    fun activeSourceLabel(): String {
+        val state = prefsState
+        if (state.activeSourceId == PlaylistPreferencesState.DEFAULT_SOURCE_ID && !state.defaultPlaylistCleared) {
+            return "Otomatik Liste"
+        }
+        val custom = state.customPlaylists.firstOrNull { it.id == state.activeSourceId }
+        if (custom != null) {
+            return custom.name
+        }
+        if (state.defaultPlaylistCleared) {
+            return "Liste Temizlendi"
+        }
+        return "Otomatik Liste"
     }
 
     fun selectSection(section: MainSection) {
@@ -109,87 +105,177 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         selectedGroup = group
     }
 
-    fun updateSearch(query: String) {
+    fun updateSearchQuery(query: String) {
         searchQuery = query
+    }
+
+    fun refreshCurrentPlaylist() {
+        val activeUrl = resolveActiveUrl(prefsState)
+        if (activeUrl.isNullOrBlank()) {
+            errorBanner = "Yenilenecek aktif liste bulunmuyor."
+            return
+        }
+        viewModelScope.launch {
+            loadFromUrl(activeUrl, force = true)
+        }
+    }
+
+    fun addPlaylist(name: String, url: String) {
+        viewModelScope.launch {
+            val res = repository.addCustomPlaylist(name, url)
+            res.onSuccess { added ->
+                statusBanner = "\"${added.name}\" listesi eklendi ve aktifleştirildi."
+                errorBanner = null
+                loadFromUrl(added.url, force = true)
+            }.onFailure { err ->
+                errorBanner = err.message ?: "Liste eklenemedi."
+            }
+        }
+    }
+
+    fun selectPlaylistSource(sourceId: String) {
+        viewModelScope.launch {
+            statusBanner = null
+            errorBanner = null
+            repository.selectSource(sourceId)
+        }
+    }
+
+    fun removeCustomPlaylist(source: CustomPlaylistSource) {
+        viewModelScope.launch {
+            repository.removeCustomPlaylist(source.id)
+            statusBanner = "\"${source.name}\" listesi silindi."
+        }
+    }
+
+    fun clearAutomaticPlaylist() {
+        viewModelScope.launch {
+            lastLoadedUrl = null
+            allItems = emptyList()
+            currentPlayingItem = null
+            repository.clearAutomaticPlaylist()
+            statusBanner = "Otomatik liste temizlendi."
+            errorBanner = null
+        }
+    }
+
+    fun restoreAutomaticPlaylist() {
+        viewModelScope.launch {
+            errorBanner = null
+            repository.restoreAutomaticPlaylist()
+            statusBanner = "Otomatik liste geri yüklendi."
+        }
+    }
+
+    fun clearAllLists() {
+        viewModelScope.launch {
+            lastLoadedUrl = null
+            allItems = emptyList()
+            currentPlayingItem = null
+            repository.clearAllListsAndHistory()
+            statusBanner = "Tüm listeler temizlendi."
+            errorBanner = null
+        }
+    }
+
+    fun dismissBanner() {
+        statusBanner = null
+        errorBanner = null
     }
 
     fun toggleFavorite(item: MediaItem) {
         viewModelScope.launch {
-            repository.toggleFavorite(item.title)
+            repository.toggleFavorite(item.id)
         }
     }
+
+    fun isFavorite(item: MediaItem): Boolean = prefsState.favorites.contains(item.id)
 
     fun playItem(item: MediaItem) {
         currentPlayingItem = item
         viewModelScope.launch {
-            repository.recordWatched(item)
+            repository.addRecent(item.id)
         }
+    }
+
+    fun playByNumber(number: Int): Boolean {
+        val match = currentPlayableList().firstOrNull { it.number == number }
+            ?: allItems.firstOrNull { it.number == number }
+        return if (match != null) {
+            playItem(match)
+            true
+        } else {
+            false
+        }
+    }
+
+    fun playNextChannel() {
+        val list = currentPlayableList()
+        if (list.isEmpty()) return
+        val current = currentPlayingItem ?: return
+        val idx = list.indexOfFirst { it.id == current.id }
+        val nextIdx = if (idx < 0) 0 else (idx + 1) % list.size
+        playItem(list[nextIdx])
+    }
+
+    fun playPreviousChannel() {
+        val list = currentPlayableList()
+        if (list.isEmpty()) return
+        val current = currentPlayingItem ?: return
+        val idx = list.indexOfFirst { it.id == current.id }
+        val prevIdx = if (idx <= 0) list.lastIndex else idx - 1
+        playItem(list[prevIdx])
     }
 
     fun closePlayer() {
         currentPlayingItem = null
     }
 
-    fun playNextChannel() {
-        val list = currentPlayableList()
-        if (list.isEmpty()) return
-        val idx = list.indexOfFirst { it.id == currentPlayingItem?.id }
-        val next = if (idx == -1 || idx + 1 >= list.size) list.first() else list[idx + 1]
-        playItem(next)
-    }
-
-    fun playPreviousChannel() {
-        val list = currentPlayableList()
-        if (list.isEmpty()) return
-        val idx = list.indexOfFirst { it.id == currentPlayingItem?.id }
-        val prev = if (idx <= 0) list.last() else list[idx - 1]
-        playItem(prev)
-    }
-
-    fun playByNumber(number: Int): Boolean {
-        val match = allItems.firstOrNull { it.number == number } ?: return false
-        playItem(match)
-        return true
-    }
-
-    fun resumeLastWatched() {
-        val url = lastWatchedUrl ?: return
-        val match = allItems.firstOrNull { it.streamUrl == url }
-        if (match != null) {
-            playItem(match)
-        }
-    }
-
     fun availableGroups(): List<String> {
-        val sectionItems = itemsForSection(selectedSection)
-        val groups = sectionItems.map { it.group }.distinct()
+        val base = sectionItems(selectedSection)
+        val groups = base.map { it.group.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
         return listOf("Tümü") + groups
     }
 
-    fun filteredItems(): List<MediaItem> {
-        return itemsForSection(selectedSection).filter { item ->
-            val matchesGroup = selectedGroup == "Tümü" || item.group.equals(selectedGroup, ignoreCase = true)
-            val matchesSearch = searchQuery.isBlank() ||
-                item.title.contains(searchQuery, ignoreCase = true) ||
-                item.number.toString() == searchQuery.trim()
-            matchesGroup && matchesSearch
+    fun currentPlayableList(): List<MediaItem> {
+        val base = sectionItems(selectedSection)
+        val groupFiltered = if (selectedGroup == "Tümü") {
+            base
+        } else {
+            base.filter { it.group.equals(selectedGroup, ignoreCase = true) }
+        }
+        val q = searchQuery.trim()
+        if (q.isEmpty()) return groupFiltered
+        return groupFiltered.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.group.contains(q, ignoreCase = true) ||
+                it.number.toString() == q
         }
     }
 
-    fun currentPlayableList(): List<MediaItem> {
-        val filtered = filteredItems()
-        return filtered.ifEmpty { allItems }
-    }
-
-    fun sectionCount(section: MainSection): Int = itemsForSection(section).size
-
-    private fun itemsForSection(section: MainSection): List<MediaItem> {
+    private fun sectionItems(section: MainSection): List<MediaItem> {
         return when (section) {
-            MainSection.FAVORITES -> allItems.filter { favoriteTitles.contains(it.title) }
-            MainSection.HISTORY -> historyTitles.mapNotNull { title ->
-                allItems.firstOrNull { it.title == title }
+            MainSection.FAVORITES -> allItems.filter { prefsState.favorites.contains(it.id) }
+            MainSection.RECENTS -> {
+                val mapById = allItems.associateBy { it.id }
+                prefsState.recentIds.mapNotNull { mapById[it] }
             }
             else -> allItems.filter { it.section == section }
         }
+    }
+
+    private suspend fun loadFromUrl(url: String, force: Boolean = false) {
+        if (!force && url == lastLoadedUrl && allItems.isNotEmpty()) return
+        isLoading = true
+        errorBanner = null
+        val result = repository.fetchPlaylistItems(url)
+        result.onSuccess { items ->
+            lastLoadedUrl = url
+            allItems = items
+            errorBanner = null
+        }.onFailure { err ->
+            errorBanner = err.message ?: "Liste yüklenirken hata oluştu."
+        }
+        isLoading = false
     }
 }
