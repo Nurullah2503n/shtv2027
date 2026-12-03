@@ -138,7 +138,7 @@ object M3uStreamEngine {
         val lower = clean.lowercase()
         val builder = Media3Item.Builder().setUri(clean)
 
-        val mimeType = when (attempt % 3) {
+        val mimeType = when (attempt) {
             1 -> MimeTypes.APPLICATION_M3U8
             2 -> MimeTypes.VIDEO_MP2T
             else -> when {
