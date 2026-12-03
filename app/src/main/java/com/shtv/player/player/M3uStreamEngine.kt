@@ -106,12 +106,10 @@ object M3uStreamEngine {
                 val trimmed = text.trim()
                 val trimmedLower = trimmed.lowercase()
 
-                // If HTML page returned, do not treat as playlist
                 if ("text/html" in contentType || trimmedLower.startsWith("<!doctype html") || trimmedLower.startsWith("<html")) {
                     return@withContext currentUrl
                 }
 
-                // If nested M3U/M3U8 playlist, pick first stream entry
                 if (trimmed.startsWith("#EXTM3U") || trimmed.contains("#EXTINF:")) {
                     val nextStream = trimmed.lines()
                         .map { it.trim() }
@@ -127,7 +125,6 @@ object M3uStreamEngine {
                     }
                 }
 
-                // Direct HLS manifest (#EXT-X-STREAM-INF or #EXT-X-VERSION) stays with currentUrl for ExoPlayer HLS
                 return@withContext currentUrl
             } catch (_: Exception) {
                 return@withContext currentUrl
@@ -143,10 +140,10 @@ object M3uStreamEngine {
 
         val mimeType = when (attempt % 3) {
             1 -> MimeTypes.APPLICATION_M3U8
-            2 -> MimeTypes.APPLICATION_MP2T
+            2 -> MimeTypes.VIDEO_MP2T
             else -> when {
                 ".m3u8" in lower || "m3u8" in lower -> MimeTypes.APPLICATION_M3U8
-                lower.endsWith(".ts") || ".ts?" in lower -> MimeTypes.APPLICATION_MP2T
+                lower.endsWith(".ts") || ".ts?" in lower -> MimeTypes.VIDEO_MP2T
                 else -> null
             }
         }
