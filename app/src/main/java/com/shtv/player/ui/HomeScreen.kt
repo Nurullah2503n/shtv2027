@@ -4,10 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -16,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +31,18 @@ import com.shtv.player.data.PlaylistPreferencesState
 import com.shtv.player.model.MainSection
 import com.shtv.player.model.MediaItem
 
+private val StudioBg = Color(0xFF07090F)
+private val ElevatedPanel = Color(0xFF0E1320)
+private val CardSurface = Color(0xFF131B2E)
+private val CardSurfaceAlt = Color(0xFF19233B)
+private val BorderSubtle = Color(0xFF23304A)
+private val LiveAccentRed = Color(0xFFE11D48)
+private val LiveAccentRedBright = Color(0xFFF43F5E)
+private val BroadcastGold = Color(0xFFFBBF24)
+private val TextPrimary = Color(0xFFF8FAFC)
+private val TextSecondary = Color(0xFF94A3B8)
+private val LiveBadgeGreen = Color(0xFF10B981)
+
 @Composable
 fun HomeScreen(viewModel: TvViewModel) {
     val items = viewModel.currentPlayableList()
@@ -37,49 +53,97 @@ fun HomeScreen(viewModel: TvViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0E14))
-            .padding(14.dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF0C1220),
+                        StudioBg
+                    )
+                )
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(ElevatedPanel)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "SH TV PLAYER",
-                    color = Color(0xFFD32F2F),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "Aktif: ${viewModel.activeSourceLabel()} • ${viewModel.allItems.size} yayın",
-                    color = Color(0xFFFFD54F),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(LiveAccentRed)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "LIVE",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Column {
+                    Text(
+                        text = "SH TV PLAYER",
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${viewModel.activeSourceLabel()} • ${items.size} / ${viewModel.allItems.size} kanal",
+                        color = BroadcastGold,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { showPlaylistManager = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFD54F)),
-                    border = BorderStroke(1.dp, Color(0xFF3A4863)),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = CardSurfaceAlt,
+                        contentColor = BroadcastGold
+                    ),
+                    border = BorderStroke(1.dp, BroadcastGold.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(Icons.Default.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Listeler", style = MaterialTheme.typography.labelLarge)
+                    Text("Listeler")
                 }
 
                 IconButton(
                     onClick = { viewModel.refreshCurrentPlaylist() },
                     modifier = Modifier
+                        .size(40.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF172030))
+                        .background(CardSurfaceAlt)
+                        .border(1.dp, BorderSubtle, RoundedCornerShape(10.dp))
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Yenile", tint = Color.White)
+                    Icon(Icons.Default.Refresh, contentDescription = "Yenile", tint = TextPrimary)
                 }
             }
         }
@@ -91,24 +155,31 @@ fun HomeScreen(viewModel: TvViewModel) {
             onValueChange = { viewModel.updateSearchQuery(it) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Kanal adı, grup veya numara ara...", color = Color(0xFF8B9BB4)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFFFFD54F)) },
+            placeholder = {
+                Text(
+                    "Kanal adı, kategori veya kanal no ara...",
+                    color = TextSecondary
+                )
+            },
+            leadingIcon = {
+                Icon(Icons.Default.Search, contentDescription = null, tint = BroadcastGold)
+            },
             trailingIcon = {
                 if (viewModel.searchQuery.isNotEmpty()) {
                     IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Temizle", tint = Color.White)
+                        Icon(Icons.Default.Clear, contentDescription = "Temizle", tint = TextPrimary)
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Color(0xFFFFD54F),
-                unfocusedBorderColor = Color(0xFF283449),
-                focusedContainerColor = Color(0xFF121824),
-                unfocusedContainerColor = Color(0xFF121824)
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedBorderColor = BroadcastGold,
+                unfocusedBorderColor = BorderSubtle,
+                focusedContainerColor = ElevatedPanel,
+                unfocusedContainerColor = ElevatedPanel
             ),
-            shape = RoundedCornerShape(10.dp)
+            shape = RoundedCornerShape(12.dp)
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -118,15 +189,15 @@ fun HomeScreen(viewModel: TvViewModel) {
                 val selected = viewModel.selectedSection == section
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color(0xFFD32F2F) else Color(0xFF151D2B))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) LiveAccentRed else CardSurface)
                         .border(
-                            width = if (selected) 1.dp else 0.dp,
-                            color = if (selected) Color(0xFFFFD54F) else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) BroadcastGold else BorderSubtle,
+                            shape = RoundedCornerShape(10.dp)
                         )
                         .clickable { viewModel.selectSection(section) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = section.title,
@@ -146,14 +217,19 @@ fun HomeScreen(viewModel: TvViewModel) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color(0xFFFFD54F) else Color(0xFF111722))
+                        .background(if (selected) BroadcastGold else ElevatedPanel)
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) BroadcastGold else BorderSubtle,
+                            shape = RoundedCornerShape(8.dp)
+                        )
                         .clickable { viewModel.selectGroup(grp) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = grp,
-                        color = if (selected) Color(0xFF0B0E14) else Color(0xFFB7C4D8),
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) Color(0xFF090C12) else TextSecondary,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -164,9 +240,9 @@ fun HomeScreen(viewModel: TvViewModel) {
             Spacer(modifier = Modifier.height(8.dp))
             InfoBanner(
                 text = viewModel.statusBanner!!,
-                bgColor = Color(0xFF162C22),
-                borderColor = Color(0xFF2E7D32),
-                textColor = Color(0xFFA5D6A7),
+                bgColor = Color(0xFF0E291E),
+                borderColor = LiveBadgeGreen,
+                textColor = Color(0xFFA7F3D0),
                 onDismiss = { viewModel.dismissBanner() }
             )
         }
@@ -175,9 +251,9 @@ fun HomeScreen(viewModel: TvViewModel) {
             Spacer(modifier = Modifier.height(8.dp))
             InfoBanner(
                 text = viewModel.errorBanner!!,
-                bgColor = Color(0xFF2E1518),
-                borderColor = Color(0xFFD32F2F),
-                textColor = Color(0xFFFF8A80),
+                bgColor = Color(0xFF2A0E16),
+                borderColor = LiveAccentRedBright,
+                textColor = Color(0xFFFECDD3),
                 onDismiss = { viewModel.dismissBanner() }
             )
         }
@@ -188,9 +264,9 @@ fun HomeScreen(viewModel: TvViewModel) {
             viewModel.isLoading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = Color(0xFFFFD54F))
+                        CircularProgressIndicator(color = BroadcastGold)
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text("Yayın listesi yükleniyor...", color = Color.White)
+                        Text("Yayın listesi yükleniyor...", color = TextPrimary)
                     }
                 }
             }
@@ -204,12 +280,12 @@ fun HomeScreen(viewModel: TvViewModel) {
                             } else {
                                 "Bu bölümde gösterilecek kanal bulunamadı."
                             },
-                            color = Color(0xFFB7C4D8)
+                            color = TextSecondary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = { showPlaylistManager = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                            colors = ButtonDefaults.buttonColors(containerColor = LiveAccentRed)
                         ) {
                             Icon(Icons.Default.PlaylistAdd, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
@@ -272,7 +348,7 @@ private fun InfoBanner(
         Text(
             text = text,
             color = textColor,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f)
         )
         IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
@@ -288,29 +364,48 @@ private fun ChannelRowCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF141B29))
-            .border(1.dp, Color(0xFF212B3E), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isFocused) CardSurfaceAlt else CardSurface)
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) BroadcastGold else BorderSubtle,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
             .clickable { onClick() }
-            .padding(10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "#${item.number}",
-            color = Color(0xFFFFD54F),
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.width(46.dp)
-        )
+        Box(
+            modifier = Modifier
+                .width(50.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(ElevatedPanel)
+                .padding(vertical = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "#${item.number}",
+                color = BroadcastGold,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
 
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF0D121B)),
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(StudioBg)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (!item.logoUrl.isNullOrBlank()) {
@@ -318,10 +413,10 @@ private fun ChannelRowCard(
                     model = item.logoUrl,
                     contentDescription = item.title,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(4.dp)
+                    modifier = Modifier.fillMaxSize().padding(5.dp)
                 )
             } else {
-                Icon(Icons.Default.LiveTv, contentDescription = null, tint = Color(0xFF6A7B99))
+                Icon(Icons.Default.LiveTv, contentDescription = null, tint = TextSecondary)
             }
         }
 
@@ -330,26 +425,43 @@ private fun ChannelRowCard(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "${item.section.title} • ${item.group}",
-                color = Color(0xFF94A3B8),
+                color = TextSecondary,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
+        if (isFocused) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(LiveAccentRed)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "İZLE",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+
         IconButton(onClick = onToggleFavorite) {
             Icon(
                 imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                 contentDescription = "Favori",
-                tint = if (isFavorite) Color(0xFFFFD54F) else Color(0xFF7D8DA6)
+                tint = if (isFavorite) BroadcastGold else TextSecondary
             )
         }
     }
@@ -372,9 +484,9 @@ private fun PlaylistManagerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF121824),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFD6E0F0),
+        containerColor = ElevatedPanel,
+        titleContentColor = TextPrimary,
+        textContentColor = TextPrimary,
         title = {
             Text(
                 text = "M3U / M3U8 Listelerini Yönet",
@@ -391,14 +503,15 @@ private fun PlaylistManagerDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF192233))
-                            .padding(10.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CardSurface)
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "Yeni M3U / M3U8 Listesi Ekle",
-                            color = Color(0xFFFFD54F),
+                            color = BroadcastGold,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -409,12 +522,12 @@ private fun PlaylistManagerDialog(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Liste Adı (Opsiyonel)") },
-                            placeholder = { Text("Örn: Spor Listem") },
+                            placeholder = { Text("Örn: Spor Kanalları") },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFFFFD54F),
-                                unfocusedBorderColor = Color(0xFF33415C)
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                focusedBorderColor = BroadcastGold,
+                                unfocusedBorderColor = BorderSubtle
                             )
                         )
 
@@ -429,17 +542,17 @@ private fun PlaylistManagerDialog(
                             label = { Text("M3U / M3U8 Bağlantısı") },
                             placeholder = { Text("https://.../liste.m3u8") },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFFFFD54F),
-                                unfocusedBorderColor = Color(0xFF33415C)
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                focusedBorderColor = BroadcastGold,
+                                unfocusedBorderColor = BorderSubtle
                             )
                         )
 
                         if (validationError != null) {
                             Text(
                                 text = validationError!!,
-                                color = Color(0xFFFF8A80),
+                                color = LiveAccentRedBright,
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -458,7 +571,7 @@ private fun PlaylistManagerDialog(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                            colors = ButtonDefaults.buttonColors(containerColor = LiveAccentRed)
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
@@ -474,14 +587,15 @@ private fun PlaylistManagerDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF192233))
-                            .padding(10.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CardSurface)
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "Otomatik Gelen Liste",
-                            color = Color(0xFFFFD54F),
+                            color = BroadcastGold,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -489,7 +603,7 @@ private fun PlaylistManagerDialog(
                         if (!prefsState.defaultPlaylistCleared) {
                             Text(
                                 text = if (autoActive) "Durum: Aktif" else "Durum: Kayıtlı (Pasif)",
-                                color = if (autoActive) Color(0xFF81C784) else Color(0xFFB7C4D8),
+                                color = if (autoActive) LiveBadgeGreen else TextSecondary,
                                 style = MaterialTheme.typography.labelMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -508,7 +622,7 @@ private fun PlaylistManagerDialog(
                                         onClearAuto()
                                         onDismiss()
                                     },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8A80))
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LiveAccentRedBright)
                                 ) {
                                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -518,7 +632,7 @@ private fun PlaylistManagerDialog(
                         } else {
                             Text(
                                 text = "Otomatik liste temizlendi.",
-                                color = Color(0xFFFF8A80),
+                                color = LiveAccentRedBright,
                                 style = MaterialTheme.typography.labelMedium
                             )
                             OutlinedButton(
@@ -539,7 +653,7 @@ private fun PlaylistManagerDialog(
                     item {
                         Text(
                             text = "Eklenen Listeler (${prefsState.customPlaylists.size})",
-                            color = Color(0xFFFFD54F),
+                            color = BroadcastGold,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -550,38 +664,38 @@ private fun PlaylistManagerDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) Color(0xFF26354F) else Color(0xFF172030))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) CardSurfaceAlt else ElevatedPanel)
                                 .border(
-                                    width = if (isSelected) 1.dp else 0.dp,
-                                    color = if (isSelected) Color(0xFFFFD54F) else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp)
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) BroadcastGold else BorderSubtle,
+                                    shape = RoundedCornerShape(10.dp)
                                 )
                                 .clickable {
                                     onSelectSource(src.id)
                                     onDismiss()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = src.name,
-                                    color = Color.White,
+                                    color = TextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = src.url,
-                                    color = Color(0xFF94A3B8),
+                                    color = TextSecondary,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             IconButton(onClick = { onRemoveCustom(src) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Listeyi Sil", tint = Color(0xFFFF8A80))
+                                Icon(Icons.Default.Delete, contentDescription = "Listeyi Sil", tint = LiveAccentRedBright)
                             }
                         }
                     }
@@ -595,14 +709,14 @@ private fun PlaylistManagerDialog(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Tüm Listeleri Temizle", color = Color(0xFFFF8A80))
+                        Text("Tüm Listeleri Temizle", color = LiveAccentRedBright)
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Kapat", color = Color(0xFFFFD54F))
+                Text("Kapat", color = BroadcastGold)
             }
         }
     )
