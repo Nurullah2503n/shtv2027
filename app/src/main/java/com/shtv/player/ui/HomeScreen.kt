@@ -1,5 +1,6 @@
 package com.shtv.player.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +40,6 @@ fun HomeScreen(viewModel: TvViewModel) {
             .background(Color(0xFF0B0E14))
             .padding(14.dp)
     ) {
-        // Üst Başlık ve Hızlı Liste/Yenile Butonları
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -65,7 +65,7 @@ fun HomeScreen(viewModel: TvViewModel) {
                 OutlinedButton(
                     onClick = { showPlaylistManager = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFD54F)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3A4863)),
+                    border = BorderStroke(1.dp, Color(0xFF3A4863)),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -86,7 +86,6 @@ fun HomeScreen(viewModel: TvViewModel) {
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Arama Kutusu
         OutlinedTextField(
             value = viewModel.searchQuery,
             onValueChange = { viewModel.updateSearchQuery(it) },
@@ -114,7 +113,6 @@ fun HomeScreen(viewModel: TvViewModel) {
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Ana Bölümler
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(MainSection.entries) { section ->
                 val selected = viewModel.selectedSection == section
@@ -142,7 +140,6 @@ fun HomeScreen(viewModel: TvViewModel) {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Grup Filtreleri
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(groups) { grp ->
                 val selected = viewModel.selectedGroup.equals(grp, ignoreCase = true)
@@ -163,7 +160,6 @@ fun HomeScreen(viewModel: TvViewModel) {
             }
         }
 
-        // Durum veya Hata Mesajı
         if (viewModel.statusBanner != null) {
             Spacer(modifier = Modifier.height(8.dp))
             InfoBanner(
@@ -391,7 +387,6 @@ private fun PlaylistManagerDialog(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Yeni Liste Ekleme Alanı
                 item {
                     Column(
                         modifier = Modifier
@@ -472,7 +467,6 @@ private fun PlaylistManagerDialog(
                     }
                 }
 
-                // Otomatik Gelen Liste Bölümü
                 item {
                     val autoActive = prefsState.activeSourceId == PlaylistPreferencesState.DEFAULT_SOURCE_ID &&
                         !prefsState.defaultPlaylistCleared
@@ -541,7 +535,6 @@ private fun PlaylistManagerDialog(
                     }
                 }
 
-                // Eklenen Özel Listeler
                 if (prefsState.customPlaylists.isNotEmpty()) {
                     item {
                         Text(
@@ -594,7 +587,6 @@ private fun PlaylistManagerDialog(
                     }
                 }
 
-                // Tüm Listeleri Sıfırlama
                 item {
                     TextButton(
                         onClick = {
