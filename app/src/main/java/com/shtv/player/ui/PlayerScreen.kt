@@ -47,6 +47,8 @@ import com.shtv.player.model.MediaItem
 import com.shtv.player.player.M3uStreamEngine
 import kotlinx.coroutines.delay
 
+private const val MAX_AUTO_RETRIES = 2
+
 @OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
@@ -66,40 +68,39 @@ fun PlayerScreen(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorDetail by remember { mutableStateOf<String?>(null) }
     var digitBuffer by remember { mutableStateOf("") }
-    var retryTrigger by remember { mutableIntStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var loadSession by remember { mutableIntStateOf(0) }
 
     val focusRequester = remember { FocusRequester() }
 
-    val exoPlayer = remember(item.id, item.userAgent, item.referrer) {
-        M3uStreamEngine.createExoPlayer(
-            context = context,
-            customUserAgent = item.userAgent,
-            customReferrer = item.referrer
-        )
+    val exoPlayer = remember {
+        M3uStreamEngine.createExoPlayer(context = context)
     }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(Unit) {
         onDispose {
             exoPlayer.release()
         }
     }
 
-    LaunchedEffect(item.id) {
-        retryTrigger = 0
+    LaunchedEffect(item.id, item.streamUrl) {
+        attempt = 0
+        loadSession++
     }
 
-    LaunchedEffect(item.streamUrl, retryTrigger, exoPlayer) {
+    LaunchedEffect(loadSession, attempt) {
+        if (loadSession == 0) return@LaunchedEffect
         isBuffering = true
         errorDetail = null
-        val modeText = when (retryTrigger % 3) {
+        val modeLabel = when (attempt) {
             1 -> "HLS/M3U8"
             2 -> "MPEG-TS"
             else -> "Otomatik"
         }
-        statusMessage = if (retryTrigger == 0) {
+        statusMessage = if (attempt == 0) {
             "Yayın hazırlanıyor..."
         } else {
-            "Yeniden deneniyor ($modeText - #$retryTrigger)..."
+            "Alternatif mod deneniyor ($modeLabel)..."
         }
 
         val resolvedUrl = M3uStreamEngine.resolvePlayableUrl(
@@ -107,7 +108,7 @@ fun PlayerScreen(
             customUserAgent = item.userAgent,
             customReferrer = item.referrer
         )
-        val media3Item = M3uStreamEngine.buildMediaItem(resolvedUrl, retryTrigger)
+        val media3Item = M3uStreamEngine.buildMediaItem(resolvedUrl, attempt)
 
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
@@ -139,18 +140,15 @@ fun PlayerScreen(
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
                 errorDetail = "${error.errorCodeName} (${error.errorCode}): ${error.message ?: "Akış açılamadı"}"
-                statusMessage = "Farklı mod ile yeniden deneniyor..."
-                retryTrigger++
+                if (attempt < MAX_AUTO_RETRIES) {
+                    attempt++
+                } else {
+                    statusMessage = "Yayın oynatılamadı"
+                }
             }
         }
         exoPlayer.addListener(listener)
         onDispose { exoPlayer.removeListener(listener) }
-    }
-
-    LaunchedEffect(retryTrigger) {
-        if (retryTrigger > 0) {
-            delay(2000)
-        }
     }
 
     LaunchedEffect(showOverlay, item.id) {
@@ -305,7 +303,7 @@ fun PlayerScreen(
                         text = errorDetail!!,
                         color = Color(0xFFFF8A80),
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 3,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -314,7 +312,10 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFFD32F2F))
-                                .clickable { retryTrigger++ }
+                                .clickable {
+                                    attempt = 0
+                                    loadSession++
+                                }
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
